@@ -11,8 +11,11 @@ from kubersim.ui.state import AppStateManager, Screen
 from kubersim.ui.views import (
     ARCHITECTURE_COMPONENTS,
     ARCHITECTURE_MENU_OPTIONS,
+    ArchitectureDiagram,
     HOME_MENU_OPTIONS,
     MainView,
+    render_architecture_menu_art_panel,
+    render_architecture_role_panel,
     get_selected_architecture_option,
     get_menu_items_for_screen,
     render_architecture_info_panel,
@@ -74,7 +77,15 @@ class KuberSimApp(App[None]):
         layout: vertical;
     }
 
+    #architecture-top {
+        height: 13;
+        min-height: 12;
+        layout: horizontal;
+    }
+
     #architecture-options,
+    #architecture-menu-art,
+    #architecture-role,
     #architecture-info,
     #architecture-visualization {
         border: round #5ea9dc;
@@ -83,15 +94,171 @@ class KuberSimApp(App[None]):
         overflow: auto;
     }
 
-    #architecture-options,
-    #architecture-info {
+    #architecture-options {
+        width: 20;
         height: 1fr;
     }
 
-    #architecture-visualization {
+    #architecture-menu-art {
         width: 1fr;
         height: 1fr;
         margin-left: 1;
+        content-align: center middle;
+    }
+
+    #architecture-info {
+        height: 1fr;
+        margin-top: 0;
+    }
+
+    #architecture-role {
+        height: 6;
+        margin-top: 0;
+    }
+
+    #architecture-visualization {
+        width: 2fr;
+        height: 1fr;
+        margin-left: 1;
+        padding: 1;
+    }
+
+    #diagram-root {
+        width: 1fr;
+        height: 1fr;
+        layout: vertical;
+    }
+
+    .diagram-section {
+        width: 1fr;
+        padding: 1;
+    }
+
+    #diagram-control-plane {
+        height: 13;
+        border: solid #5ea9dc;
+    }
+
+    #diagram-worker-nodes {
+        height: 1fr;
+        border: solid #59c173;
+        margin-top: 1;
+    }
+
+    .diagram-section-title {
+        width: 1fr;
+        height: auto;
+        content-align: center middle;
+        color: #d9f4ff;
+        text-style: bold;
+        margin-bottom: 1;
+    }
+
+    #control-plane-content {
+        width: 1fr;
+        height: 1fr;
+        layout: vertical;
+    }
+
+    #control-plane-top-row,
+    #worker-node-row {
+        width: 1fr;
+        align: center middle;
+    }
+
+    #control-plane-top-row {
+        height: 1fr;
+    }
+
+    .diagram-box {
+        content-align: center middle;
+        text-style: bold;
+        color: #e9f7ff;
+    }
+
+    .control-plane-box {
+        width: 17;
+        height: 5;
+        border: solid #5ea9dc;
+        content-align: center middle;
+    }
+
+    #scheduler-box,
+    #api-server-box,
+    #controller-manager-box {
+        margin-right: 0;
+    }
+
+    #etcd-box {
+        margin-left: 0;
+    }
+
+    .compact-label {
+        text-align: center;
+    }
+
+    .diagram-node {
+        width: 1fr;
+        height: 1fr;
+        border: solid #59c173;
+        padding: 1;
+        margin: 0 1;
+    }
+
+    .diagram-node-title {
+        width: 1fr;
+        content-align: center middle;
+        color: #ddffe3;
+        text-style: bold;
+        margin-bottom: 1;
+    }
+
+    .diagram-pod-row,
+    .diagram-service-row {
+        width: 1fr;
+    }
+
+    .diagram-pod-row {
+        height: 1fr;
+        margin-bottom: 1;
+    }
+
+    .diagram-service-row {
+        height: 3;
+    }
+
+    .diagram-pod {
+        width: 1fr;
+        height: 1fr;
+        border: solid #f0b429;
+        margin: 0 1;
+    }
+
+    .diagram-service {
+        width: 1fr;
+        height: 1fr;
+        border: solid #59c173;
+        margin: 0 1;
+    }
+
+    .control-plane-box.selected {
+        border: solid #9fd9ff;
+        background: #12324d;
+    }
+
+    .diagram-node.selected {
+        border: solid #8ee6a7;
+        background: #10271a;
+    }
+
+    .diagram-pod.selected {
+        border: solid #ffd36e;
+        background: #3d2b0d;
+    }
+
+    .diagram-service.selected {
+        border: solid #8ee6a7;
+        background: #163322;
     }
 
     Footer {
@@ -231,10 +398,16 @@ class KuberSimApp(App[None]):
             self.query_one("#architecture-options", Static).update(
                 render_architecture_options_panel(state.selected_menu_index)
             )
+            self.query_one("#architecture-menu-art", Static).update(
+                render_architecture_menu_art_panel()
+            )
+            self.query_one("#architecture-role", Static).update(
+                render_architecture_role_panel(selected_option)
+            )
             self.query_one("#architecture-info", Static).update(
                 render_architecture_info_panel(selected_option)
             )
-            self.query_one("#architecture-visualization", Static).update(
+            self.query_one("#architecture-visualization", ArchitectureDiagram).set_selected_option(
                 render_architecture_visualization_panel(selected_option)
             )
             default_content.display = False
