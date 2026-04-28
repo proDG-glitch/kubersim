@@ -4,10 +4,20 @@ from kubersim.ui.state import AppState, Screen
 SCREEN_HEADER_KEYS = {
     Screen.ARCHITECTURE_MENU: "architecture",
     Screen.ARCHITECTURE_WALKTHROUGH: "walkthrough",
-    Screen.WALKTHROUGH: "walkthrough",
+    Screen.WALKTHROUGH: "quiz",
     Screen.SIMULATION: "simulation",
     Screen.SCENARIOS: "scenarios",
     Screen.HELP: "help",
+}
+
+QUIZ_HEADER_KEYS = {
+    0: "quiz_header_basics",
+    1: "quiz_header_architecture",
+    2: "quiz_header_pods_workloads",
+    3: "quiz_header_networking",
+    4: "quiz_header_configuration",
+    5: "quiz_header_node_components",
+    6: "quiz_header_scaling",
 }
 
 COMPONENT_HEADER_KEYS = {
@@ -26,6 +36,8 @@ COMPONENT_HEADER_KEYS = {
 def get_header_key(state: AppState) -> str:
     if state.current_screen == Screen.HOME:
         return "home_hero"
+    if state.current_screen == Screen.QUIZ_DETAIL:
+        return QUIZ_HEADER_KEYS.get(state.selected_quiz_topic, "quiz")
     if state.current_screen == Screen.COMPONENT_DETAIL and state.selected_component:
         return COMPONENT_HEADER_KEYS.get(state.selected_component, "architecture")
     return SCREEN_HEADER_KEYS.get(state.current_screen, "architecture")

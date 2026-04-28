@@ -14,6 +14,8 @@ from kubersim.ui.views import (
     ArchitectureDiagram,
     HOME_MENU_OPTIONS,
     MainView,
+    QUIZ_MENU_OPTIONS,
+    ThickProgressBar,
     render_architecture_menu_art_panel,
     render_architecture_role_panel,
     get_selected_architecture_option,
@@ -21,6 +23,15 @@ from kubersim.ui.views import (
     render_architecture_info_panel,
     render_architecture_options_panel,
     render_architecture_visualization_panel,
+    render_percent_panel,
+    render_quiz_description_panel,
+    render_quiz_counter_panel,
+    render_quiz_empty_panel,
+    render_quiz_explanation_panel,
+    render_quiz_logo_panel,
+    render_quiz_options_content,
+    render_quiz_options_panel,
+    render_quiz_question_panel,
     render_screen,
 )
 
@@ -69,6 +80,124 @@ class KuberSimApp(App[None]):
         display: none;
         height: 1fr;
         layout: horizontal;
+    }
+
+    #quiz-layout {
+        display: none;
+        height: 1fr;
+        layout: horizontal;
+    }
+
+    #quiz-detail-layout {
+        display: none;
+        height: 1fr;
+        layout: vertical;
+    }
+
+    #quiz-detail-main {
+        height: 1fr;
+        layout: horizontal;
+    }
+
+    #quiz-detail-left {
+        width: 2fr;
+        height: 1fr;
+        layout: vertical;
+    }
+
+    #quiz-detail-options-row {
+        height: 13;
+        layout: horizontal;
+    }
+
+    #quiz-left {
+        width: 3fr;
+        height: 1fr;
+        layout: vertical;
+    }
+
+    #quiz-description-layout {
+        height: 1fr;
+        margin-top: 1;
+        layout: horizontal;
+    }
+
+    #quiz-options,
+    #quiz-detail-counter,
+    #quiz-detail-question,
+    #quiz-detail-options,
+    #quiz-detail-explanation,
+    #quiz-detail-right,
+    #quiz-progress,
+    #quiz-description,
+    #quiz-best-score,
+    #quiz-logo {
+        border: round #5ea9dc;
+        padding: 1 2;
+        color: #8fd3ff;
+        overflow: auto;
+    }
+
+    #quiz-options {
+        height: 14;
+        content-align: left middle;
+    }
+
+    #quiz-detail-counter {
+        width: 1fr;
+        height: 1fr;
+        content-align: center middle;
+    }
+
+    #quiz-detail-question {
+        height: 10;
+        content-align: center middle;
+    }
+
+    #quiz-detail-options {
+        width: 3fr;
+        height: 1fr;
+        content-align: left middle;
+    }
+
+    #quiz-detail-explanation {
+        height: 1fr;
+        content-align: left top;
+    }
+
+    #quiz-detail-right {
+        width: 3fr;
+        height: 1fr;
+        margin-left: 1;
+        content-align: left top;
+    }
+
+    #quiz-progress {
+        height: 8;
+        min-height: 8;
+        margin-top: 1;
+        padding: 0;
+        content-align: left middle;
+    }
+
+    #quiz-description {
+        height: 1fr;
+        width: 5fr;
+    }
+
+    #quiz-best-score {
+        width: 4fr;
+        height: 1fr;
+        margin-left: 1;
+        content-align: center middle;
+    }
+
+    #quiz-logo {
+        width: 2fr;
+        height: 1fr;
+        margin-left: 1;
+        padding: 0 1;
+        content-align: center top;
     }
 
     #architecture-left {
@@ -299,6 +428,8 @@ class KuberSimApp(App[None]):
         current = self.state_manager.state.current_screen
         if current in {Screen.COMPONENT_DETAIL, Screen.ARCHITECTURE_WALKTHROUGH}:
             self.state_manager.back_to_architecture_menu()
+        elif current == Screen.QUIZ_DETAIL:
+            self.state_manager.back_to_quiz_menu()
         elif current in {
             Screen.ARCHITECTURE_MENU,
             Screen.WALKTHROUGH,
@@ -320,13 +451,35 @@ class KuberSimApp(App[None]):
         current = self.state_manager.state.current_screen
 
         menu_items = get_menu_items_for_screen(current)
+        quiz_questions = self.state_manager.state.quiz_session_questions
 
-        if menu_items and key == "up":
+        if (
+            current == Screen.QUIZ_DETAIL
+            and quiz_questions
+            and not self.state_manager.state.quiz_completed
+            and self.state_manager.state.quiz_feedback is None
+            and key == "up"
+        ):
+            current_question = quiz_questions[self.state_manager.state.quiz_question_index]
+            self.state_manager.move_quiz_option_selection(-1, len(current_question.options))
+        elif (
+            current == Screen.QUIZ_DETAIL
+            and quiz_questions
+            and not self.state_manager.state.quiz_completed
+            and self.state_manager.state.quiz_feedback is None
+            and key == "down"
+        ):
+            current_question = quiz_questions[self.state_manager.state.quiz_question_index]
+            self.state_manager.move_quiz_option_selection(1, len(current_question.options))
+        elif menu_items and key == "up":
             self.state_manager.move_menu_selection(-1, len(menu_items))
         elif menu_items and key == "down":
             self.state_manager.move_menu_selection(1, len(menu_items))
         elif current == Screen.HOME and key == "enter":
             self._activate_home_menu_selection()
+            return
+        elif current == Screen.WALKTHROUGH and key == "enter":
+            self._activate_quiz_menu_selection()
             return
         elif current == Screen.ARCHITECTURE_MENU and key == "enter":
             self._activate_architecture_menu_selection()
@@ -335,11 +488,38 @@ class KuberSimApp(App[None]):
             self.state_manager.open_component_detail(ARCHITECTURE_COMPONENTS[key])
         elif current == Screen.ARCHITECTURE_MENU and key == "0":
             self.state_manager.go_home()
+        elif (
+            current == Screen.QUIZ_DETAIL
+            and quiz_questions
+            and not self.state_manager.state.quiz_completed
+            and self.state_manager.state.quiz_feedback is None
+            and key == "enter"
+        ):
+            current_question = quiz_questions[self.state_manager.state.quiz_question_index]
+            selected_choice = current_question.options[self.state_manager.state.quiz_option_index]
+            self.state_manager.submit_quiz_answer(
+                selected_choice, current_question.correct_answer
+            )
+            self.query_one("#quiz-progress", ThickProgressBar).update_progress(
+                self.state_manager.state.quiz_question_index + 1
+            )
+        elif (
+            current == Screen.QUIZ_DETAIL
+            and quiz_questions
+            and not self.state_manager.state.quiz_completed
+            and self.state_manager.state.quiz_feedback is not None
+            and key == "enter"
+        ):
+            self.state_manager.advance_quiz_question(len(quiz_questions))
+        elif current == Screen.QUIZ_DETAIL and self.state_manager.state.quiz_completed and key == "enter":
+            self.state_manager.back_to_quiz_menu()
         elif current in {
             Screen.COMPONENT_DETAIL,
             Screen.ARCHITECTURE_WALKTHROUGH,
         } and key == "0":
             self.state_manager.back_to_architecture_menu()
+        elif current == Screen.QUIZ_DETAIL and key == "0":
+            self.state_manager.back_to_quiz_menu()
         elif current in {Screen.WALKTHROUGH, Screen.SIMULATION, Screen.SCENARIOS, Screen.HELP} and key == "0":
             self.state_manager.exit()
             self.exit()
@@ -386,10 +566,19 @@ class KuberSimApp(App[None]):
 
         self._refresh_view()
 
+    def _activate_quiz_menu_selection(self) -> None:
+        """Opens the selected quiz topic from the quiz menu."""
+
+        self.state_manager.open_quiz_topic()
+        self.query_one("#quiz-progress", ThickProgressBar).reset_progress(0)
+        self._refresh_view()
+
     def _refresh_view(self) -> None:
         state = self.state_manager.state
         banner = self.query_one("#banner", Static)
         default_content = self.query_one("#default-content", Static)
+        quiz_layout = self.query_one("#quiz-layout", Container)
+        quiz_detail_layout = self.query_one("#quiz-detail-layout", Container)
         architecture_layout = self.query_one("#architecture-layout", Container)
         banner.update(self.header_renderer.render_for_state(state))
 
@@ -412,9 +601,65 @@ class KuberSimApp(App[None]):
             )
             default_content.display = False
             architecture_layout.display = True
+            quiz_layout.display = False
+            quiz_detail_layout.display = False
+            default_content.update("")
+            return
+
+        if state.current_screen == Screen.WALKTHROUGH:
+            self.query_one("#quiz-options", Static).update(
+                render_quiz_options_panel(state.selected_menu_index)
+            )
+            self.query_one("#quiz-description", Static).update(
+                render_quiz_description_panel(state.selected_menu_index)
+            )
+            self.query_one("#quiz-best-score", Static).update(
+                render_percent_panel(state.quiz_topic_scores.get(state.selected_menu_index, 0))
+            )
+            self.query_one("#quiz-logo", Static).update(render_quiz_logo_panel())
+            default_content.display = False
+            architecture_layout.display = False
+            quiz_layout.display = True
+            quiz_detail_layout.display = False
+            default_content.update("")
+            return
+
+        if state.current_screen == Screen.QUIZ_DETAIL:
+            questions = state.quiz_session_questions
+            if questions:
+                selected_index = state.selected_quiz_topic or 0
+                selected_label = QUIZ_MENU_OPTIONS[selected_index]
+                self.query_one("#quiz-detail-counter", Static).update(
+                    render_quiz_counter_panel(state, questions)
+                )
+                self.query_one("#quiz-detail-question", Static).update(
+                    render_quiz_question_panel(state, selected_label, questions)
+                )
+                self.query_one("#quiz-detail-options", Static).update(
+                    render_quiz_options_content(state, questions)
+                )
+                self.query_one("#quiz-detail-explanation", Static).update(
+                    render_quiz_explanation_panel(state, questions)
+                )
+            else:
+                self.query_one("#quiz-detail-counter", Static).update("")
+                self.query_one("#quiz-detail-question", Static).update(
+                    render_screen(state, self.renderer, self.cluster)
+                )
+                self.query_one("#quiz-detail-options", Static).update("")
+                self.query_one("#quiz-detail-explanation", Static).update("")
+            self.query_one("#quiz-detail-right", Static).update(
+                render_quiz_empty_panel()
+            )
+            default_content.display = False
+            architecture_layout.display = False
+            quiz_layout.display = False
+            quiz_detail_layout.display = True
             default_content.update("")
             return
 
         architecture_layout.display = False
+        quiz_layout.display = False
+        quiz_detail_layout.display = False
         default_content.display = True
         default_content.update(render_screen(state, self.renderer, self.cluster))
